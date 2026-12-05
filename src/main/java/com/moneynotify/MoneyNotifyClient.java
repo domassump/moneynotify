@@ -3,6 +3,7 @@ package com.moneynotify;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -13,6 +14,7 @@ import net.minecraft.util.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.text.Normalizer;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -53,7 +55,9 @@ public class MoneyNotifyClient implements ClientModInitializer {
                 }))
                 .then(literal("debug").executes(c -> {
                     Config.get().debug = !Config.get().debug;
-                    c.getSource().sendFeedback(Text.literal("[MoneyNotify] debug = " + Config.get().debug
+                    String ver = FabricLoader.getInstance().getModContainer(ID)
+                        .map(mc -> mc.getMetadata().getVersion().getFriendlyString()).orElse("?");
+                    c.getSource().sendFeedback(Text.literal("[MoneyNotify v" + ver + "] debug = " + Config.get().debug
                         + " (mensagens com cara de dinheiro aparecem no chat como [MoneyNotify debug])"));
                     return 1;
                 }))
@@ -80,9 +84,10 @@ public class MoneyNotifyClient implements ClientModInitializer {
     private static final Pattern CANDIDATE = Pattern.compile("(?i)\\d.*(\\$|money|dinheiro|moeda|coin|receb|envi|pag|pay|transf)|(\\$|money|dinheiro|moeda|coin|receb|envi|pag|pay|transf).*\\d");
 
     static String normalize(String raw) {
-        StringBuilder sb = new StringBuilder(raw.length());
-        for (int i = 0; i < raw.length(); i++) {
-            char ch = raw.charAt(i);
+        String in = Normalizer.normalize(raw, Normalizer.Form.NFKC).replaceAll("\\p{Cf}", "");
+        StringBuilder sb = new StringBuilder(in.length());
+        for (int i = 0; i < in.length(); i++) {
+            char ch = in.charAt(i);
             int k = SC_SRC.indexOf(ch);
             if (k >= 0) sb.append(SC_DST.charAt(k));
             else if (ch == '\u00A0' || ch == '\u2007' || ch == '\u202F') sb.append(' ');
@@ -94,18 +99,18 @@ public class MoneyNotifyClient implements ClientModInitializer {
     private static void handle(String raw) {
         Config c = Config.get();
         String s = normalize(raw);
+        boolean got = match(c.recv, s, true);
+        boolean sent = !got && match(c.send, s, false);
         if (c.debug) {
-            LOGGER.info("[MoneyNotify] msg: {}", s);
-            // mostra (só para você, localmente) as mensagens que parecem de dinheiro
-            if (CANDIDATE.matcher(s).find()) {
+            LOGGER.info("[MoneyNotify] msg: {} -> {}", s, got ? "RECEBER" : sent ? "ENVIAR" : "nao reconhecida");
+            if (got || sent || CANDIDATE.matcher(s).find()) {
                 MinecraftClient mc = MinecraftClient.getInstance();
                 if (mc.inGameHud != null) {
-                    mc.inGameHud.getChatHud().addMessage(Text.literal("[MoneyNotify debug] " + s));
+                    String r = got ? "OK (recebeu)" : sent ? "OK (enviou)" : "NAO RECONHECIDA";
+                    mc.inGameHud.getChatHud().addMessage(Text.literal("[MoneyNotify debug] " + r + " | " + s));
                 }
             }
         }
-        if (match(c.recv, s, true)) return;
-        match(c.send, s, false);
     }
 
     private static boolean match(List<Pattern> patterns, String s, boolean receive) {

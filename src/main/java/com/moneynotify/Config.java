@@ -38,6 +38,7 @@ public final class Config {
         "(?i)(?:you(?: have)? received|voc[eê] recebeu)\\s*:?\\s*" + CUR + AMT + "(?:\\s+(?:from|de|da)\\s+" + PL + ")?",
         "(?i)" + CUR + AMT + "\\s*has been received from\\s*" + PL,
         "(?i)" + PL + "\\s*(?:sent you|paid you|te enviou|te mandou|te pagou|te transferiu)\\s*:?\\s*" + CUR + AMT,
+        "(?i)" + PL + "\\s+(?:enviou|mandou|pagou|transferiu)\\s+(?:para|pra|a)\\s+voc\\S{1,3}\\s*:?\\s*" + CUR + AMT,
         "(?i)recebid[oa]s?\\s*:?\\s*" + CURR + AMT + "(?:\\s+(?:de|from)\\s+" + PL + ")?",
         "(?i)" + CURR + AMT + "\\s*(?:foi|foram)\\s*recebid\\w+\\s*(?:de|por)\\s*" + PL
     ));
@@ -68,6 +69,11 @@ public final class Config {
                     if (loaded != null) c = loaded;
                 }
             }
+            Config defaults = new Config();
+            if (c.receivePatterns == null) c.receivePatterns = new ArrayList<>();
+            if (c.sendPatterns == null) c.sendPatterns = new ArrayList<>();
+            for (String d : defaults.receivePatterns) if (!c.receivePatterns.contains(d)) c.receivePatterns.add(d);
+            for (String d : defaults.sendPatterns) if (!c.sendPatterns.contains(d)) c.sendPatterns.add(d);
             try (Writer w = Files.newBufferedWriter(p)) { GSON.toJson(c, w); }
         } catch (Exception e) {
             MoneyNotifyClient.LOGGER.error("Erro lendo config", e);
