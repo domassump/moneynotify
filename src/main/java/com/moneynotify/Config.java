@@ -20,14 +20,15 @@ public final class Config {
     // ---- opções ----
     public String currencySymbol = "$";
     public boolean playSounds = true;
-    public boolean animateOnSend = false;      // animação grande também ao ENVIAR?
+    public int configVersion = 2;
+    public boolean animateOnSend = true;       // animação grande também ao ENVIAR?
     public boolean listenPlayerChat = false;   // true = também lê o chat de jogadores (pode ser falsificado por outros!)
     public boolean debug = false;              // true = escreve toda mensagem recebida no log (latest.log)
     public int maxToasts = 5;
     public float normalDuration = 4.0f;
     public float bigDuration = 6.5f;
-    /** Tier 1..4 (padrão: 10k, 100k, 1m, 10m) */
-    public double[] tierThresholds = {10_000, 100_000, 1_000_000, 10_000_000};
+    /** Tier 1..7 = 1k, 10k, 100k, 1m, 10m, 100m, 1b */
+    public double[] tierThresholds = {1_000, 10_000, 100_000, 1_000_000, 10_000_000, 100_000_000, 1_000_000_000};
 
     private static final String CUR  = "(?:r\\$|\\$|usd|brl)?\\s?";   // símbolo opcional
     private static final String CURR = "(?:r\\$|\\$)\\s?";              // símbolo obrigatório
@@ -69,6 +70,8 @@ public final class Config {
                     if (loaded != null) c = loaded;
                 }
             }
+            if (c.tierThresholds == null || c.tierThresholds.length != 7) c.tierThresholds = new Config().tierThresholds;
+            if (c.configVersion < 2) { c.animateOnSend = true; c.configVersion = 2; }
             Config defaults = new Config();
             if (c.receivePatterns == null) c.receivePatterns = new ArrayList<>();
             if (c.sendPatterns == null) c.sendPatterns = new ArrayList<>();
